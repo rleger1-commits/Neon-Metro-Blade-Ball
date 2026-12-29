@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Metro Blade Ball</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background: #070812;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 960px;
+      height: 600px;
+      border: 3px solid #00f3ff;
+      box-shadow: 0 0 25px rgba(0, 243, 255, 0.4);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0d0f1a;
+    }
+    canvas { display: block; }
+
+    /* Top HUD */
+    #hud {
+      position: absolute;
+      top: 10px;
+      left: 15px;
+      right: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 5;
+    }
+    .stat-box {
+      background: rgba(13, 15, 26, 0.9);
+      border: 1.5px solid #00f3ff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0, 243, 255, 0.25);
+      font-size: 13px;
+      font-weight: bold;
+      pointer-events: none;
+    }
+    .stat-box span { color: #00f3ff; }
+    .stat-gold span { color: #ffe600; }
+    .stat-rank span { color: #ff007f; }
+
+    .hud-btn {
+      background: linear-gradient(90deg, #ff007f, #9d00ff);
+      color: #fff;
+      border: 1.5px solid #fff;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(255, 0, 127, 0.6);
+      transition: 0.15s;
+    }
+    .hud-btn:hover { transform: scale(1.06); }
+
+    /* Controls hint */
+    #controls-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(13, 15, 26, 0.88);
+      border: 1px solid #9d00ff;
+      padding: 5px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      color: #d8b4fe;
+      pointer-events: none;
+    }
+
+    /* Interactive Popups */
+    .modal {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(12, 14, 28, 0.95);
+      border: 2px solid #ff007f;
+      box-shadow: 0 0 30px rgba(255, 0, 127, 0.6);
+      border-radius: 12px;
+      padding: 20px;
+      width: 480px;
+      max-height: 440px;
+      overflow-y: auto;
+      display: none;
+      z-index: 10;
+    }
+    /* Egg modal sits slightly off-center so you can clearly see your character walk off the pad */
+    #egg-modal {
+      top: 300px;
+      left: 710px;
+      width: 390px;
+      border-color: #9d00ff;
+      box-shadow: 0 0 28px rgba(157, 0, 255, 0.65);
+    }
+    .modal h2 {
+      color: #00f3ff;
+      margin-bottom: 10px;
+      text-align: center;
+      text-shadow: 0 0 8px #00f3ff;
+    }
+    .walk-out-tip {
+      text-align: center;
+      font-size: 12px;
+      color: #a5b4fc;
+      margin-bottom: 12px;
+    }
+    .close-btn {
+      position: absolute;
+      top: 12px;
+      right: 15px;
+      background: #ff007f;
+      border: none;
+      color: white;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #161b33;
+      border: 1px solid #2a345c;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+    }
+    .action-btn {
+      background: linear-gradient(90deg, #00f3ff, #0088ff);
+      border: none;
+      color: #050714;
+      font-weight: bold;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .action-btn:hover { transform: scale(1.05); }
+    .action-btn:disabled {
+      background: #3b425e;
+      color: #8892b0;
+      cursor: not-allowed;
+      transform: none;
+    }
+    #back-lobby-btn {
+      position: absolute;
+      top: 52px;
+      right: 15px;
+      background: #ff007f;
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      display: none;
+      z-index: 6;
+      box-shadow: 0 0 10px rgba(255, 0, 127, 0.5);
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="hud">
+    <div class="stat-box">⚔️ Power: <span id="ui-power">10</span> (<span id="ui-mult">1.0</span>x)</div>
+    <div class="stat-box stat-gold">🪙 Coins: <span id="ui-coins">50</span></div>
+    <div class="stat-box stat-rank">🏆 Lvl <span id="ui-level">1</span> | <span id="ui-rank">Metro Rookie</span></div>
+    <div class="stat-box">🗡️ <span id="ui-sword">Normal Sword</span></div>
+    <button class="hud-btn" onclick="openStoreModal(true)">🛍️ SWORD SHOP</button>
+  </div>
+
+  <button id="back-lobby-btn" onclick="enterLobby()">⬅ Return to Metro Lobby</button>
+
+  <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+  <div id="controls-hint">Move: <b>WASD / Arrows</b> | Swing Sword: <b>SPACE or Left Click</b> | Hatch Egg: <b>E or Click</b></div>
+
+  <!-- SWORD STORE MODAL -->
+  <div id="store-modal" class="modal">
+    <button class="close-btn" onclick="closeModals()">X</button>
+    <h2>🗡️ NEON METRO SWORD SKIN SHOP</h2>
+    <div class="walk-out-tip">Walk off the pad anytime to exit</div>
+    <div id="sword-list"></div>
+  </div>
+
+  <!-- EGG HATCH MODAL -->
+  <div id="egg-modal" class="modal">
+    <h2>🥚 CYBER EGG HATCHERY</h2>
+    <div class="walk-out-tip">Press <b>E</b> or click Hatch • Walk away to leave!</div>
+    <div class="item-row">
+      <div>
+        <div style="font-weight:bold; color:#00f3ff;">Metro Cyber Egg</div>
+        <div style="font-size:12px; color:#94a3b8;">+0.5x to +1.5x Training Multiplier</div>
+      </div>
+      <button class="action-btn" id="hatch-btn" onclick="hatchEgg()">Hatch (100 🪙)</button>
+    </div>
+    <div id="egg-result" style="text-align:center; margin-top:10px; font-weight:bold; color:#ffe600;"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- GAME STATE ---
+let scene = 'lobby';
+let power = 10;
+let multiplier = 1.0;
+let coins = 50;
+let level = 1;
+let floatingTexts = [];
+let particles = [];
+
+// Zone presence flags so walking in opens once and walking out closes cleanly
+let inEggZone = false;
+let inStoreZone = false;
+let storeOpenedByButton = false;
+
+const ranks = [
+  "Metro Rookie",
+  "Subway Runner",
+  "Neon Duelist",
+  "Cyber Knight",
+  "Magma Slayer",
+  "Metro Grandmaster"
+];
+
+// Sword Skins Data
+const swords = [
+  { id: 'wood',     name: 'Wood Sword',     cost: 20,   color: '#b45309', glow: '#f59e0b', mult: 1.1, owned: false, desc: 'Classic carved timber blade' },
+  { id: 'normal',   name: 'Normal Sword',   cost: 0,    color: '#e2e8f0', glow: '#94a3b8', mult: 1.0, owned: true,  desc: 'Standard metro steel starter sword' },
+  { id: 'electric', name: 'Electric Sword', cost: 150,  color: '#00f3ff', glow: '#00f3ff', mult: 1.4, owned: false, desc: 'Crackling cyan lightning blade' },
+  { id: 'shadow',   name: 'Shadow Sword',   cost: 350,  color: '#7e22ce', glow: '#c084fc', mult: 1.8, owned: false, desc: 'Dark void energy katana' },
+  { id: 'elite',    name: 'Elite Sword',    cost: 700,  color: '#ffe600', glow: '#fef08a', mult: 2.3, owned: false, desc: 'Golden champion broadsword' },
+  { id: 'dragon',   name: 'Dragon Sword',   cost: 1400, color: '#ff1e56', glow: '#ff5722', mult: 3.0, owned: false, desc: 'Fiery crimson dragonfang blade' },
+  { id: 'element',  name: 'Element Sword',  cost: 2800, color: '#10b981', glow: '#38bdf8', mult: 4.0, owned: false, desc: 'Prismatic dual-element energy blade' }
+];
+let equippedSword = swords[1];
+
+// Cute Neon Circle Player
+const player = {
+  x: 480,
+  y: 330,
+  radius: 20,
+  speed: 4.4,
+  facing: 1,
+  bobFrame: 0,
+  swingTimer: 0,
+  swingCooldown: 0,
+  bodyColor: '#00f3ff',
+  hp: 3,
+  maxHp: 3
+};
+
+// Training Course Gates (Left side of Lobby)
+let courseStep = 0;
+const trainingCourse = [
+  { x: 185, y: 470, w: 90, h: 16, num: 1 },
+  { x: 185, y: 380, w: 90, h: 16, num: 2 },
+  { x: 185, y: 290, w: 90, h: 16, num: 3 },
+  { x: 185, y: 200, w: 90, h: 16, num: 4 }
+];
+const courseFinishDummy = { x: 185, y: 125, r: 28 };
+
+// Lobby Interactive Pads
+const lobbyZones = {
+  egg:    { x: 480, y: 160, r: 44, label: "EGG HATCHERY",  sub: "Walk in to hatch • Walk out to exit", color: "#9d00ff" },
+  store:  { x: 765, y: 240, r: 46, label: "SWORD SHOP",    sub: "Walk in for Sword Skins!",            color: "#ff007f" },
+  portal: { x: 480, y: 495, r: 50, label: "ARENA PORTAL",  sub: "Walk in to battle!",                  color: "#00f3ff" }
+};
+
+// Arena Bot & Magma Ball
+const bot = {
+  x: 780,
+  y: 300,
+  radius: 22,
+  speed: 2.5,
+  facing: -1,
+  bobFrame: 0,
+  swingTimer: 0,
+  swingCooldown: 0,
+  hp: 100,
+  maxHp: 100,
+  bodyColor: '#ff007f'
+};
+
+const ball = {
+  x: 480,
+  y: 300,
+  vx: 0,
+  vy: 0,
+  speed: 5,
+  radius: 16,
+  target: 'player',
+  active: false
+};
+
+// Input
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') handleAction();
+  if (e.code === 'KeyE' && document.getElementById('egg-modal').style.display === 'block') {
+    hatchEgg();
+  }
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+canvas.addEventListener('mousedown', () => handleAction());
+
+// --- CORE FUNCTIONS ---
+function updateHUD() {
+  document.getElementById('ui-power').innerText = Math.floor(power);
+  document.getElementById('ui-mult').innerText = (multiplier * equippedSword.mult).toFixed(1);
+  document.getElementById('ui-coins').innerText = coins;
+  document.getElementById('ui-level').innerText = level;
+  const rankIdx = Math.min(ranks.length - 1, Math.floor((level - 1) / 2));
+  document.getElementById('ui-rank').innerText = ranks[rankIdx];
+  document.getElementById('ui-sword').innerText = equippedSword.name;
+}
+
+function addFloatingText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, alpha: 1, vy: -1.2 });
+}
+
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 1.5 + Math.random() * 3.5;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      color,
+      life: 25 + Math.random() * 15
+    });
+  }
+}
+
+function handleAction() {
+  if (player.swingCooldown > 0) return;
+
+  player.swingTimer = 14;
+  player.swingCooldown = 20;
+
+  if (scene === 'lobby') {
+    // Hit Course Finish Dummy
+    if (dist(player, courseFinishDummy) < 75) {
+      const bonusMult = courseStep === trainingCourse.length ? 3 : 1;
+      const gain = Math.round(3 * bonusMult * multiplier * equippedSword.mult);
+      const coinGain = Math.max(2, Math.floor(gain / 2));
+      power += gain;
+      coins += coinGain;
+      spawnParticles(courseFinishDummy.x, courseFinishDummy.y, '#ffe600', 14);
+      if (courseStep === trainingCourse.length) {
+        addFloatingText(courseFinishDummy.x, courseFinishDummy.y - 30, `COURSE COMPLETE! +${gain} Power +${coinGain}🪙`, '#00f3ff');
+        courseStep = 0;
+      } else {
+        addFloatingText(courseFinishDummy.x, courseFinishDummy.y - 30, `+${gain} Power!`, '#ffe600');
+      }
+      updateHUD();
+    }
+  } else if (scene === 'arena' && ball.active) {
+    if (dist(player, ball) < 88 && ball.target === 'player') {
+      ball.target = 'bot';
+      ball.speed = Math.min(14, ball.speed + 0.7);
+      spawnParticles(ball.x, ball.y, '#00f3ff', 15);
+      addFloatingText(player.x, player.y - 45, "PARRY!", "#00f3ff");
+    }
+  }
+}
+
+function enterArena() {
+  scene = 'arena';
+  closeModals();
+  document.getElementById('back-lobby-btn').style.display = 'block';
+  player.x = 180;
+  player.y = 300;
+  player.hp = 3;
+
+  bot.x = 780;
+  bot.y = 300;
+  bot.maxHp = 60 + (level - 1) * 50;
+  bot.hp = bot.maxHp;
+  bot.speed = Math.min(4.2, 2.2 + level * 0.2);
+
+  resetBall('player');
+}
+
+function enterLobby() {
+  scene = 'lobby';
+  ball.active = false;
+  document.getElementById('back-lobby-btn').style.display = 'none';
+  player.x = 480;
+  player.y = 330;
+}
+
+function resetBall(nextTarget) {
+  ball.x = 480;
+  ball.y = 300;
+  ball.speed = 4.5 + Math.min(4, level * 0.3);
+  ball.target = nextTarget;
+  ball.active = true;
+}
+
+// --- MODALS ---
+function openStoreModal(fromHudButton = false) {
+  storeOpenedByButton = fromHudButton;
+  const list = document.getElementById('sword-list');
+  list.innerHTML = '';
+  swords.forEach(s => {
+    const isEquipped = equippedSword.id === s.id;
+    let btnHtml = '';
+    if (isEquipped) {
+      btnHtml = `<button class="action-btn" disabled>Equipped</button>`;
+    } else if (s.owned) {
+      btnHtml = `<button class="action-btn" onclick="equipSword('${s.id}')">Equip</button>`;
+    } else {
+      btnHtml = `<button class="action-btn" ${coins < s.cost ? 'disabled' : ''} onclick="buySword('${s.id}')">Buy (${s.cost} 🪙)</button>`;
+    }
+
+    list.innerHTML += `
+      <div class="item-row">
+        <div>
+          <div style="font-weight:bold; font-size:15px; color:${s.color}; text-shadow:0 0 8px ${s.glow};">🗡️ ${s.name}</div>
+          <div style="font-size:12px; color:#cbd5e1;">${s.desc} • <b style="color:#00f3ff;">${s.mult}x Power</b></div>
+        </div>
+        ${btnHtml}
+      </div>
+    `;
+  });
+  document.getElementById('store-modal').style.display = 'block';
+}
+
+function buySword(id) {
+  const s = swords.find(x => x.id === id);
+  if (s && !s.owned && coins >= s.cost) {
+    coins -= s.cost;
+    s.owned = true;
+    equippedSword = s;
+    updateHUD();
+    openStoreModal(storeOpenedByButton);
+  }
+}
+
+function equipSword(id) {
+  const s = swords.find(x => x.id === id);
+  if (s && s.owned) {
+    equippedSword = s;
+    updateHUD();
+    openStoreModal(storeOpenedByButton);
+  }
+}
+
+function openEggModal() {
+  document.getElementById('egg-result').innerText = '';
+  document.getElementById('hatch-btn').disabled = coins < 100;
+  document.getElementById('egg-modal').style.display = 'block';
+}
+
+function hatchEgg() {
+  if (coins < 100) return;
+  coins -= 100;
+  const boost = +(0.5 + Math.random() * 1.0).toFixed(1);
+  multiplier = +(multiplier + boost).toFixed(1);
+  document.getElementById('egg-result').innerText = `✨ Hatched Cyber Pet! +${boost}x Training Boost!`;
+  document.getElementById('hatch-btn').disabled = coins < 100;
+  spawnParticles(lobbyZones.egg.x, lobbyZones.egg.y, '#c084fc', 16);
+  updateHUD();
+}
+
+function closeModals() {
+  document.getElementById('store-modal').style.display = 'none';
+  document.getElementById('egg-modal').style.display = 'none';
+  storeOpenedByButton = false;
+}
+
+// --- UPDATE LOOP ---
+function update() {
+  // Player Movement (always active so you can walk right out of any station!)
+  let dx = 0, dy = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    player.x += (dx / len) * player.speed;
+    player.y += (dy / len) * player.speed;
+    if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
+    player.bobFrame += 0.18;
+  } else {
+    player.bobFrame += 0.06;
+  }
+
+  player.x = Math.max(98, Math.min(862, player.x));
+  player.y = Math.max(88, Math.min(532, player.y));
+
+  if (player.swingTimer > 0) player.swingTimer--;
+  if (player.swingCooldown > 0) player.swingCooldown--;
+
+  // Lobby Triggers
+  if (scene === 'lobby') {
+    // Check Training Course Gates
+    if (courseStep < trainingCourse.length) {
+      const gate = trainingCourse[courseStep];
+      if (Math.abs(player.x - gate.x) < gate.w / 2 + 12 && Math.abs(player.y - gate.y) < 22) {
+        courseStep++;
+        const stepGain = Math.round(1 * multiplier * equippedSword.mult);
+        power += stepGain;
+        spawnParticles(gate.x, gate.y, '#00f3ff', 10);
+        addFloatingText(gate.x, gate.y - 18, `Gate ${gate.num}/4! +${stepGain} Power`, '#00f3ff');
+        updateHUD();
+      }
+    }
+
+    // Egg Hatchery: Walk in to open, walk right out to close!
+    const nearEgg = dist(player, lobbyZones.egg) < lobbyZones.egg.r + 6;
+    if (nearEgg && !inEggZone) {
+      inEggZone = true;
+      openEggModal();
+    } else if (!nearEgg && inEggZone) {
+      inEggZone = false;
+      document.getElementById('egg-modal').style.display = 'none';
+    }
+
+    // Sword Shop: Walk in to open, walk right out to close!
+    const nearStore = dist(player, lobbyZones.store) < lobbyZones.store.r + 6;
+    if (nearStore && !inStoreZone) {
+      inStoreZone = true;
+      openStoreModal(false);
+    } else if (!nearStore && inStoreZone) {
+      inStoreZone = false;
+      if (!storeOpenedByButton) {
+        document.getElementById('store-modal').style.display = 'none';
+      }
+    }
+
+    // Walk into Arena Portal
+    if (dist(player, lobbyZones.portal) < 42) {
+      enterArena();
+    }
+  }
+
+  // Arena Logic
+  if (scene === 'arena' && ball.active) {
+    const targetY = ball.target === 'bot' ? ball.y : 300;
+    if (Math.abs(bot.y - targetY) > 6) {
+      bot.y += (targetY > bot.y ? 1 : -1) * bot.speed;
+    }
+    bot.bobFrame += 0.12;
+    bot.y = Math.max(90, Math.min(530, bot.y));
+    bot.facing = ball.x < bot.x ? -1 : 1;
+
+    if (bot.swingTimer > 0) bot.swingTimer--;
+    if (bot.swingCooldown > 0) bot.swingCooldown--;
+
+    const targetObj = ball.target === 'player' ? player : bot;
+    const angle = Math.atan2(targetObj.y - ball.y, targetObj.x - ball.x);
+    ball.vx = Math.cos(angle) * ball.speed;
+    ball.vy = Math.sin(angle) * ball.speed;
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    if (Math.random() < 0.65) {
+      particles.push({
+        x: ball.x + (Math.random() - 0.5) * 10,
+        y: ball.y + (Math.random() - 0.5) * 10,
+        vx: -ball.vx * 0.2,
+        vy: -ball.vy * 0.2,
+        color: Math.random() < 0.5 ? '#ff4500' : '#ffe600',
+        life: 16
+      });
+    }
+
+    if (ball.target === 'bot' && dist(bot, ball) < 68 && bot.swingCooldown === 0) {
+      bot.swingTimer = 14;
+      bot.swingCooldown = 35;
+
+      const missChance = Math.min(0.65, 0.22 + (ball.speed - 5) * 0.06);
+      if (Math.random() > missChance) {
+        ball.target = 'player';
+        ball.speed = Math.min(14, ball.speed + 0.6);
+        spawnParticles(ball.x, ball.y, '#ff007f', 14);
+        addFloatingText(bot.x, bot.y - 45, "BOT PARRY!", "#ff007f");
+      } else {
+        addFloatingText(bot.x, bot.y - 45, "MISSED!", "#ffe600");
+      }
+    }
+
+    if (ball.target === 'bot' && dist(bot, ball) < 30) {
+      const dmg = Math.max(15, Math.round(power * 1.5));
+      bot.hp -= dmg;
+      spawnParticles(bot.x, bot.y, '#ff4500', 25);
+      addFloatingText(bot.x, bot.y - 55, `-${dmg} HP!`, '#ff4500');
+
+      if (bot.hp <= 0) {
+        const reward = 50 + level * 35;
+        coins += reward;
+        level++;
+        updateHUD();
+        addFloatingText(480, 240, `LEVEL UP! +${reward} Coins`, '#00f3ff');
+        enterArena();
+        return;
+      } else {
+        resetBall('player');
+      }
+    }
+
+    if (ball.target === 'player' && dist(player, ball) < 28) {
+      player.hp--;
+      spawnParticles(player.x, player.y, '#ff0055', 22);
+      addFloatingText(player.x, player.y - 50, "HIT! -1 ❤️", "#ff0055");
+
+      if (player.hp <= 0) {
+        addFloatingText(480, 260, "DEFEATED! Train more in Lobby!", "#ff007f");
+        enterLobby();
+        return;
+      } else {
+        resetBall('bot');
+      }
+    }
+  }
+
+  particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life--; });
+  particles = particles.filter(p => p.life > 0);
+
+  floatingTexts.forEach(ft => { ft.y += ft.vy; ft.alpha -= 0.018; });
+  floatingTexts = floatingTexts.filter(ft => ft.alpha > 0);
+}
+
+// --- DRAWING ---
+function drawNeonMetroMap() {
+  ctx.fillStyle = '#0d0f1a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = '#182038';
+  ctx.lineWidth = 1;
+  for (let x = 70; x <= 890; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 60); ctx.lineTo(x, 560); ctx.stroke();
+  }
+  for (let y = 60; y <= 560; y += 40) {
+    ctx.beginPath(); ctx.moveTo(70, y); ctx.lineTo(890, y); ctx.stroke();
+  }
+
+  ctx.fillStyle = '#06070d';
+  ctx.fillRect(0, 0, 70, canvas.height);
+  ctx.fillRect(890, 0, 70, canvas.height);
+
+  ctx.fillStyle = '#1e243b';
+  for (let y = 10; y < canvas.height; y += 24) {
+    ctx.fillRect(12, y, 46, 8);
+    ctx.fillRect(902, y, 46, 8);
+  }
+
+  ctx.save();
+  ctx.shadowBlur = 14;
+  ctx.shadowColor = '#00f3ff';
+  ctx.strokeStyle = '#00f3ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(22, canvas.height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(48, 0); ctx.lineTo(48, canvas.height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(912, 0); ctx.lineTo(912, canvas.height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(938, 0); ctx.lineTo(938, canvas.height); ctx.stroke();
+
+  ctx.shadowColor = '#ffe600';
+  ctx.strokeStyle = '#ffe600';
+  ctx.lineWidth = 4;
+  ctx.setLineDash([16, 10]);
+  ctx.beginPath(); ctx.moveTo(74, 60); ctx.lineTo(74, 560); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(886, 60); ctx.lineTo(886, 560); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.shadowColor = '#ff007f';
+  ctx.strokeStyle = '#ff007f';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(70, 60, 820, 500);
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 243, 255, 0.22)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(480, 310, 105, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0, 243, 255, 0.12)';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(scene === 'lobby' ? 'METRO CENTRAL LOBBY' : `ARENA LEVEL ${level}`, 480, 318);
+  ctx.restore();
+}
+
+function drawNeonCircleCharacter(char, swordObj, isBot = false) {
+  ctx.save();
+  ctx.translate(char.x, char.y);
+
+  const bob = Math.sin(char.bobFrame) * 3;
+
+  // Ground Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(0, 24, 18, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing Neon Circle Body
+  ctx.save();
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = char.bodyColor;
+  const grad = ctx.createRadialGradient(-5, -5 + bob, 3, 0, bob, char.radius);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.35, char.bodyColor);
+  grad.addColorStop(1, isBot ? '#701a75' : '#0284c7');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, bob, char.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Cute Round Eyes
+  const eyeX = char.facing * 5;
+  const eyeY = -3 + bob;
+
+  ctx.fillStyle = isBot ? '#fff' : '#090d16';
+  ctx.beginPath();
+  ctx.arc(eyeX - 5.5, eyeY, 4.2, 0, Math.PI * 2);
+  ctx.arc(eyeX + 5.5, eyeY, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = isBot ? '#ff0055' : '#ffffff';
+  ctx.beginPath();
+  ctx.arc(eyeX - 4.3, eyeY - 1.4, 1.7, 0, Math.PI * 2);
+  ctx.arc(eyeX + 6.7, eyeY - 1.4, 1.7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = isBot ? 'rgba(255, 230, 0, 0.45)' : 'rgba(255, 0, 127, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(eyeX - 9, eyeY + 5, 3.2, 1.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(eyeX + 9, eyeY + 5, 3.2, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Left Floating Cute Hand
+  ctx.save();
+  ctx.shadowBlur = 10;
+  ctx.shadowColor = char.bodyColor;
+  ctx.fillStyle = char.bodyColor;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(-18 * char.facing, 6 + bob * 0.7, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Sword Hand + Custom Sword Skin
+  ctx.save();
+  ctx.translate(18 * char.facing, 4 + bob * 0.7);
+  const swingAngle = char.swingTimer > 0
+    ? (char.facing === 1 ? -1.3 + (14 - char.swingTimer) * 0.24 : 1.3 - (14 - char.swingTimer) * 0.24)
+    : (char.facing === 1 ? -0.45 : 0.45);
+  ctx.rotate(swingAngle);
+
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(4 * char.facing - 2, -6, 4, 12);
+
+  ctx.shadowBlur = 16;
+  ctx.shadowColor = swordObj.glow;
+  ctx.fillStyle = swordObj.color;
+  ctx.beginPath();
+  ctx.moveTo(6 * char.facing, -4);
+  ctx.lineTo(44 * char.facing, -2.5);
+  ctx.lineTo(54 * char.facing, 0);
+  ctx.lineTo(44 * char.facing, 2.5);
+  ctx.lineTo(6 * char.facing, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(8 * char.facing, -0.8, 32 * char.facing, 1.6);
+
+  ctx.fillStyle = char.bodyColor;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  if (char.swingTimer > 4) {
+    ctx.strokeStyle = swordObj.glow;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(4 * char.facing, 0, 50, -0.75, 0.75, char.facing === -1);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawTrainingCourse() {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0, 243, 255, 0.05)';
+  ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(110, 80, 150, 440, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#00f3ff';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('⚡ TRAINING COURSE', 185, 512);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '11px sans-serif';
+  ctx.fillText('Run Gates 1→4 & Hit Target!', 185, 540);
+
+  trainingCourse.forEach((g, idx) => {
+    const passed = idx < courseStep;
+    const isNext = idx === courseStep;
+    ctx.shadowBlur = isNext ? 14 : 4;
+    ctx.shadowColor = passed ? '#10b981' : (isNext ? '#00f3ff' : '#475569');
+    ctx.fillStyle = passed ? '#10b981' : (isNext ? '#00f3ff' : '#334155');
+    ctx.fillRect(g.x - g.w / 2, g.y - g.h / 2, g.w, g.h);
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#050714';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(passed ? `✓ GATE ${g.num}` : `GATE ${g.num}`, g.x, g.y + 4);
+  });
+
+  const ready = courseStep === trainingCourse.length;
+  ctx.shadowBlur = ready ? 18 : 8;
+  ctx.shadowColor = '#ffe600';
+  ctx.fillStyle = '#ffe600';
+  ctx.beginPath();
+  ctx.arc(courseFinishDummy.x, courseFinishDummy.y, courseFinishDummy.r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ff0055';
+  ctx.beginPath();
+  ctx.arc(courseFinishDummy.x, courseFinishDummy.y, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(courseFinishDummy.x, courseFinishDummy.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffe600';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText(ready ? 'SWING FOR 3X BONUS!' : 'HIT TARGET', courseFinishDummy.x, courseFinishDummy.y - 34);
+  ctx.restore();
+}
+
+function drawLobbyZones() {
+  drawTrainingCourse();
+
+  Object.values(lobbyZones).forEach(z => {
+    ctx.save();
+    ctx.shadowBlur = 16;
+    ctx.shadowColor = z.color;
+    ctx.strokeStyle = z.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    if (z === lobbyZones.egg) {
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath(); ctx.ellipse(z.x, z.y, 14, 19, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (z === lobbyZones.store) {
+      ctx.fillStyle = '#ff007f';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🛍️', z.x, z.y + 8);
+    }
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(z.label, z.x, z.y - z.r - 12);
+    ctx.fillStyle = z.color;
+    ctx.font = '11px sans-serif';
+    ctx.fillText(z.sub, z.x, z.y + z.r + 16);
+    ctx.restore();
+  });
+}
+
+function drawArenaUI() {
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`Player HP: ${'❤️'.repeat(player.hp)}`, 95, 85);
+
+  const barW = 240;
+  const pct = Math.max(0, bot.hp / bot.maxHp);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(625, 72, barW, 16);
+  ctx.fillStyle = '#ff007f';
+  ctx.fillRect(625, 72, barW * pct, 16);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(625, 72, barW, 16);
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'right';
+  ctx.fillText(`Bot Lvl ${level}: ${bot.hp}/${bot.maxHp}`, 865, 105);
+
+  if (ball.active) {
+    ctx.save();
+    ctx.shadowBlur = 24;
+    ctx.shadowColor = '#ff4500';
+    const grad = ctx.createRadialGradient(ball.x, ball.y, 3, ball.x, ball.y, ball.radius);
+    grad.addColorStop(0, '#fff7ed');
+    grad.addColorStop(0.4, '#ffe600');
+    grad.addColorStop(0.8, '#ff4500');
+    grad.addColorStop(1, '#991b1b');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = ball.target === 'player' ? '#00f3ff' : '#ff007f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius + 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function draw() {
+  drawNeonMetroMap();
+
+  if (scene === 'lobby') {
+    drawLobbyZones();
+    drawNeonCircleCharacter(player, equippedSword, false);
+  } else {
+    drawArenaUI();
+    drawNeonCircleCharacter(player, equippedSword, false);
+    drawNeonCircleCharacter(bot, swords[Math.min(swords.length - 1, level)], true);
+  }
+
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 4, 4);
+  });
+
+  floatingTexts.forEach(ft => {
+    ctx.save();
+    ctx.globalAlpha = ft.alpha;
+    ctx.fillStyle = ft.color;
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  });
+}
+
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function gameLoop() {
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+updateHUD();
+gameLoop();
+</script>
+</body>
+</html>
